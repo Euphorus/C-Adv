@@ -19,7 +19,7 @@ std::vector<float> vertices =
 	 0.5f, -0.5f, 0.0f,    1.0f, 1.0f, 0.0f
 };
 
-unsigned int indices[] =
+std::vector<unsigned int> indices =
 {
 	0, 1, 2,
 	0, 2, 3
@@ -38,9 +38,10 @@ const char* vertexShaderSource = "#version 330 core\n"
 const char* fragmentShaderSource = "#version 330 core\n"
 "out vec4 FragColor;\n"
 "in vec3 vColor;\n"
+"uniform vec4 uColor;\n"
 "void main()\n"
 "{\n"
-"   FragColor = vec4(vColor, 1.0);\n"
+"   FragColor = vec4(vColor, 1.0) * uColor;\n"
 "}\n\0";
 
 int main()
@@ -116,26 +117,34 @@ int main()
 	glDeleteShader(fragmentShader);
 	//glDeleteProgram(shaderProgram);
 
-	GLuint VBO, VAO;
+	GLuint VBO, VAO, EBO;
 	glGenBuffers(1, &VBO);
 	glBindBuffer(GL_ARRAY_BUFFER, VBO);
 	//sending the vertex data to GPU
 	glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
+	glGenBuffers(1, &EBO);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+	glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
 	//now we are going to create vertex array object 
 	glGenVertexArrays(1, &VAO);
 	glBindVertexArray(VAO);
 	glBindBuffer(GL_ARRAY_BUFFER, VBO);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
 
-	glVertexAttribPointer(0, 4, GL_FLOAT, false, 6 * sizeof(float), (void*)0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, false, 6 * sizeof(float), (void*)0);
 	glEnableVertexAttribArray(0);
 
-	glVertexAttribPointer(1, 4, GL_FLOAT, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
+	glVertexAttribPointer(1, 3, GL_FLOAT, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
 	glEnableVertexAttribArray(1);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
+
+	GLint uColorLoc = glGetUniformLocation(shaderProgram, "uColor");
 
 	while (!glfwWindowShouldClose(window))
 	{
@@ -145,8 +154,10 @@ int main()
 
 		//rendering 
 		glUseProgram(shaderProgram);
+		glUniform4f(uColorLoc, 0.0f, 1.0f, 0.0f, 1.0f);
 		glBindVertexArray(VAO);
 		//glDrawArrays(GL_TRIANGLES, 0, 6);
+		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
 		glfwSwapBuffers(window);
 		glfwPollEvents();
