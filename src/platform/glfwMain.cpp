@@ -55,6 +55,7 @@ enum class Direction
 	Right, 
 	None
 };
+
 Direction snakeDir = Direction::None;
 std::vector<Vec2i> snake = { Vec2i(5, 10), Vec2i(4, 10), Vec2i(3, 10) };
 Vec2i fruit;
@@ -174,7 +175,7 @@ int main()
 		return -1;
 	}
 	glfwMakeContextCurrent(window);
-
+	glfwSetKeyCallback(window, KeyCallback);
 	
 	//glad: load all OpenGL functions pointers
 	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress))
@@ -231,54 +232,79 @@ int main()
 	glDeleteShader(fragmentShader);
 	//glDeleteProgram(shaderProgram);
 
-	GLuint VBO, VAO, EBO;
-	glGenBuffers(1, &VBO);
-	glBindBuffer(GL_ARRAY_BUFFER, VBO);
-	//sending the vertex data to GPU
-	glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	//Get uniform locations
+	uOffsetLoc = glGetUniformLocation(shaderProgram, "uOffset");
+	uScaleLoc = glGetUniformLocation(shaderProgram, "uScale");
+	uColorLoc = glGetUniformLocation(shaderProgram, "uColor");
 
-	glGenBuffers(1, &EBO);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
-	glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(unsigned int), indices.data(), GL_STATIC_DRAW);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	//Setup quad VAO
+	const float vertices[] =
+	{
+		-0.5f, -0.5f,
+		 0.5f, -0.5f,
+		-0.5f,  0.5f, 
+		 0.5f,  0.5f
+	};
 
-	//now we are going to create vertex array object 
 	glGenVertexArrays(1, &VAO);
+	glGenBuffers(1, &VBO);
+
 	glBindVertexArray(VAO);
 	glBindBuffer(GL_ARRAY_BUFFER, VBO);
-	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-	glVertexAttribPointer(0, 3, GL_FLOAT, false, 6 * sizeof(float), (void*)0);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
 	glEnableVertexAttribArray(0);
-
-	glVertexAttribPointer(1, 3, GL_FLOAT, false, 6 * sizeof(float), (void*)(3 * sizeof(float)));
-	glEnableVertexAttribArray(1);
 
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	glBindVertexArray(0);
 
-	GLint uColorLoc = glGetUniformLocation(shaderProgram, "uColor");
-	GLint uOffsetLoc = glGetUniformLocation(shaderProgram, "uOffset");
+	//Initialize game
+	InitGame();
 
-	
-
+	//Game loop
+	auto lastTime = std::chrono::high_resolution_clock::now();
 	while (!glfwWindowShouldClose(window))
 	{
-		glClearColor(0.0f, 0.0f, 0.0f, 0.4f);
-		glClear(GL_COLOR_BUFFER_BIT);
+		//Calculate delta time
+		auto currentTime = std::chrono::high_resolution_clock::now();
+		float deltaTime = std::chrono::duration<float>(currentTime - lastTime).count();
+		lastTime = currentTime;
 
-		//rendering 
-		glUseProgram(shaderProgram);
-		glUniform4f(uColorLoc, 1.0f, 1.0f, 1.0f, 1.0f);
-		glBindVertexArray(VAO);
-		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
-
-		glfwSwapBuffers(window);
+		//Process Input
 		glfwPollEvents();
+
+		//Update game state
+		UpdateGame(deltaTime);
+
+		//RenderGame
+		RenderGame(window);
 	}
+
+	//Cleanup
+	glDeleteVertexArrays(1, &VAO);
+	glDeleteBuffers(1, &VBO);
+	glDeleteProgram(shaderProgram);
 
 	glfwTerminate();
 	
 	return 0;
+}
+
+void UpdateGame(float deltaTime)
+{
+	if (gameStarted && !gameOver)
+	{
+		//Update game timer
+		timeSinceLastUpdate += deltaTime;
+
+		//Game update
+		if (timeSinceLastUpdate >= snakeSpeed)
+		{
+			timeSinceLastUpdate = 0.0f;
+
+			//Move snake
+			Vec2i newHead = snake[0];
+		}
+	}
 }
