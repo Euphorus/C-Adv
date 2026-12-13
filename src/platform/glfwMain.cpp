@@ -2,13 +2,102 @@
 #include "GLFW/glfw3.h"
 #include <iostream>
 #include <vector>
+#include <random>
+#include <chrono>
+#include <map>
+#include <string>
 
 
-void framebuffer_size_callback(GLFWwindow* window, int width, int height);
-void processInput(GLFWwindow* window);
+#define SCR_WIDTH 1208
+#define SCR_HEIGHT 702
 
-#define SCR_WIDTH 800
-#define SCR_HEIGHT 600
+//Simple Vec2 data structures
+struct Vec2
+{
+	float x, y;
+	Vec2() : x(0.0f), y(0.0f) {}
+	Vec2(float x, float y) : x(x), y(y) {}
+};
+
+//simple integer vector data structures
+struct Vec2i
+{
+	int x, y;
+	Vec2i() : x(0), y(0) {}
+	Vec2i(int x, int y) : x(x), y(y) {}
+	bool operator==(const Vec2i& other) const
+	{
+		return x == other.x && y == other.y;
+	}
+};
+
+//simple vec3 data structure - rgb or xyz (for the future)
+struct Vec3
+{
+	float r, g, b;
+	Vec3() : r(0.0f), g(0.0f), b(0.0f) {}
+	Vec3(float r, float g, float b) : r(r), g(g), b(b) {}
+};
+
+//Game constants
+const int GRID_WIDTH = 20;
+const int GRID_HEIGHT = 20;
+const float UPDATE_INTERVAL = 0.15f; //seconds
+const float CELL_WIDTH = 2.0f / GRID_WIDTH;
+const float CELL_HEIGHT = 2.0f / GRID_HEIGHT;
+
+//Game state
+enum class Direction
+{
+	Up, 
+	Down, 
+	Left, 
+	Right, 
+	None
+};
+Direction snakeDir = Direction::None;
+std::vector<Vec2i> snake = { Vec2i(5, 10), Vec2i(4, 10), Vec2i(3, 10) };
+Vec2i fruit;
+int score = 0;
+bool gameOver = false;
+bool gameStarted = false;
+float timeSinceLastUpdate = 0.0f;
+float snakeSpeed = UPDATE_INTERVAL;
+
+const char* vertexShaderSource = R"(
+	#version 330 core
+	layout (location = 0) in vec2 aPos;
+	uniform vec2 uOffset;
+	uniform vec2 uScale;
+
+	void main()
+	{
+		vec2 position = (aPos * uScale) * uOffset;
+		gl_Position = vec4(position, 0.0, 1.0);
+	}
+)";
+
+const char* fragmentShaderSource = R"(
+	#version 330 core 
+	out vec4 FragColor;
+	uniform vec3 uColor;
+
+	void main()
+	{
+		FragColor = vec4(uColor, 1.0);
+	}
+)";
+
+//OpenGL objects
+GLuint shaderProgram;
+GLuint VAO, VBO;
+GLuint uOffsetLoc, uScaleLoc, uColorLoc;
+
+//Bitmap font - each character is 5x5 pixels
+const int FONT_WIDTH = 5;
+const int FONT_HEIGHT = 5;
+const int FONT_SPACING = 1;
+
 
 std::vector<float> vertices =
 {
@@ -25,24 +114,6 @@ std::vector<unsigned int> indices =
 	0, 2, 3
 };
 
-const char* vertexShaderSource = "#version 330 core\n"
-"layout (location = 0) in vec3 aPos;\n"
-"layout (location = 1) in vec3 color;\n"
-"out vec3 vColor;\n"
-"void main()\n"
-"{\n"
-"   vColor = color;\n"
-"   gl_Position = vec4(aPos, 1.0);\n"
-"}\0";
-
-const char* fragmentShaderSource = "#version 330 core\n"
-"out vec4 FragColor;\n"
-"in vec3 vColor;\n"
-"uniform vec4 uColor;\n"
-"void main()\n"
-"{\n"
-"   FragColor = vec4(vColor, 1.0) * uColor;\n"
-"}\n\0";
 
 int main()
 {
@@ -51,7 +122,7 @@ int main()
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-	GLFWwindow* window = glfwCreateWindow(1280, 720, "Game Engine Creation", NULL, NULL);
+	GLFWwindow* window = glfwCreateWindow(SCR_WIDTH, SCR_HEIGHT, "Game Engine Creation", NULL, NULL);
 	if (window == NULL)
 	{
 		std::cout << "Failed to create GLFW window" << std::endl;
@@ -59,7 +130,6 @@ int main()
 		return -1;
 	}
 	glfwMakeContextCurrent(window);
-	glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
 
 	
 	//glad: load all OpenGL functions pointers
@@ -145,18 +215,19 @@ int main()
 	glBindVertexArray(0);
 
 	GLint uColorLoc = glGetUniformLocation(shaderProgram, "uColor");
+	GLint uOffsetLoc = glGetUniformLocation(shaderProgram, "uOffset");
+
+	
 
 	while (!glfwWindowShouldClose(window))
 	{
-		processInput(window);
-		glClearColor(1.0f, 0.0f, 1.0f, 0.4f);
+		glClearColor(0.0f, 0.0f, 0.0f, 0.4f);
 		glClear(GL_COLOR_BUFFER_BIT);
 
 		//rendering 
 		glUseProgram(shaderProgram);
-		glUniform4f(uColorLoc, 0.0f, 1.0f, 0.0f, 1.0f);
+		glUniform4f(uColorLoc, 1.0f, 1.0f, 1.0f, 1.0f);
 		glBindVertexArray(VAO);
-		//glDrawArrays(GL_TRIANGLES, 0, 6);
 		glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
 		glfwSwapBuffers(window);
@@ -166,17 +237,4 @@ int main()
 	glfwTerminate();
 	
 	return 0;
-}
-
-//process all input
-void processInput(GLFWwindow* window)
-{
-	if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-		glfwSetWindowShouldClose(window, true);
-}
-
-//glfw: whenever the window size changes.
-void framebuffer_size_callback(GLFWwindow* window, int width, int height)
-{
-	glViewport(0, 0, width, height);
 }
