@@ -63,30 +63,26 @@ float snakeSpeed = UPDATE_INTERVAL;
 //Shader sources
 std::string vertexShaderSource = R"(
 		#version 330 core
-		layout (location = 0) in vec3 aPos;
-		layout (location = 1) in vec3 aColor;
+		layout (location = 0) in vec2 aPos;
 		
 		uniform vec2 uOffset;
-		
-		out vec3 vColor;
+		uniform vec2 uScale;
 
 		void main()
 		{
-			vColor = aColor;
-			gl_Position = vec4(aPos.x + uOffset.x, aPos.y + uOffset.y, aPos.z, 1.0);
+			vec2 position = (aPos * uScale) + uOffset;
+			gl_Position = vec4(position, 0.0, 1.0);
 		}
 )";
 
 std::string fragmentShaderSource = R"(
 		#version 330 core
 		out vec4 FragColor;
-
-		in vec3 vColor;
-		uniform vec4 uColor;
+		uniform vec3 uColor;
 
 		void main()
 		{
-			FragColor = vec4(vColor, 1.0) * uColor;
+			FragColor = vec4(uColor, 1.0);
 		}
 )";
 
@@ -579,7 +575,9 @@ void DrawGameOver()
 
 	//Draw game over text
 	DrawText("GAME OVER", 0.0f, 0.1f, 0.03f, Vec3(1.0f, 0.3f, 0.3f));
+	//std::cout << "GAME OVER" << std::endl;
 	DrawText("SCORE: " + std::to_string(score), 0.0f, -0.05f, 0.02f, Vec3(1.0f, 1.0f, 1.0f));
+	//std::cout << "SCORE: %s" << std::to_string(score) << std::endl;
 	DrawText("PRESS R TO RESTART", 0.0f, -0.2f, 0.015f, Vec3(0.8f, 0.8f, 0.8f));
 }
 
